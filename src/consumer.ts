@@ -7,8 +7,8 @@ import { commit, log, required, serveOps } from "./runtime.ts";
 
 const { Kafka } = kafkaJs.KafkaJS;
 const topic = required("KAFKA_TOPIC");
-/** Time the region lookup takes per order. */
-const settings = { enrichMs: 2 };
+/** Time the region lookup takes per order, and time a report takes to render. */
+const settings = { enrichMs: 2, reportMs: 5 };
 
 const stage = new Histogram({
   name: "order_stage_duration_seconds",
@@ -29,6 +29,12 @@ const failed = new Counter({
 const newest = new Gauge({
   name: "orders_newest_stored_timestamp_seconds",
   help: "Creation time of the newest order stored in PostgreSQL.",
+});
+
+const totals = new Gauge({
+  name: "orders_amount_euros",
+  help: "Value of all stored orders by region.",
+  labelNames: ["region"],
 });
 
 const pool = new pg.Pool({
@@ -118,6 +124,23 @@ setInterval(() => {
   });
   Object.assign(window, { count: 0, enrichMs: 0, storeMs: 0 });
 }, 15_000);
+
+/** Totals per region. Reads all pages of the report on one connection, so they are consistent. */
+async function report(): Promise<void> {
+  const db = await pool.connect();
+  try {
+    const { rows } = await db.query("SELECT region, count(*) AS orders, sum(amount_cents) AS cents FROM orders GROUP BY region");
+    await sleep(settings.reportMs);
+    totals.reset();
+    for (const row of rows) totals.set({ region: row.region }, Number(row.cents) / 100);
+  } finally {
+    db.release();
+  }
+}
+setInterval(() => {
+  report().catch((err: unknown) =>
+    log("error", "report failed", { error: err instanceof Error ? err.message : String(err) }));
+}, 2_000);
 
 process.once("SIGTERM", async () => {
   await consumer.disconnect();
