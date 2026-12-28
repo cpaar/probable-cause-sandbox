@@ -1,5 +1,8 @@
 import { createServer } from "node:http";
-import { collectDefaultMetrics, register } from "@prometheus-io/client";
+import { collectDefaultMetrics, Gauge, register } from "@prometheus-io/client";
+
+/** The commit the running image was built from. */
+export const commit = process.env.COMMIT ?? "dev";
 
 type Level = "info" | "warn" | "error";
 
@@ -13,6 +16,8 @@ export function log(level: Level, msg: string, fields: Record<string, unknown> =
  */
 export function serveOps(settings: Record<string, number>, port = 9100): void {
   collectDefaultMetrics();
+  new Gauge({ name: "app_build_info", help: "The commit this service was built from.", labelNames: ["commit"] })
+    .set({ commit }, 1);
   createServer(async (req, res) => {
     if (req.url === "/metrics") {
       res.setHeader("content-type", register.contentType);

@@ -3,7 +3,7 @@ import kafkaJs from "@confluentinc/kafka-javascript";
 import pg from "pg";
 import { Counter, Gauge, Histogram } from "@prometheus-io/client";
 import { parseOrder, type Order } from "./order.ts";
-import { log, required, serveOps } from "./runtime.ts";
+import { commit, log, required, serveOps } from "./runtime.ts";
 
 const { Kafka } = kafkaJs.KafkaJS;
 const topic = required("KAFKA_TOPIC");
@@ -81,7 +81,7 @@ const consumer = kafka.consumer({
 await consumer.connect();
 await consumer.subscribe({ topic });
 serveOps(settings);
-log("info", "consumer started", { topic, group: "order-writer" });
+log("info", "consumer started", { topic, commit, group: "order-writer" });
 
 await consumer.run({
   eachMessage: async ({ partition, message }) => {

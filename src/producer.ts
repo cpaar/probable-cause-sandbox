@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import kafkaJs from "@confluentinc/kafka-javascript";
 import { Counter } from "@prometheus-io/client";
 import type { Order } from "./order.ts";
-import { log, required, serveOps } from "./runtime.ts";
+import { commit, log, required, serveOps } from "./runtime.ts";
 
 const { Kafka } = kafkaJs.KafkaJS;
 const topic = required("KAFKA_TOPIC");
@@ -23,7 +23,7 @@ await admin.disconnect();
 const producer = kafka.producer();
 await producer.connect();
 serveOps(settings);
-log("info", "producer started", { topic, messagesPerSecond: settings.messagesPerSecond });
+log("info", "producer started", { topic, commit, messagesPerSecond: settings.messagesPerSecond });
 
 let running = true;
 process.once("SIGTERM", () => (running = false));
