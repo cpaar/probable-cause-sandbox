@@ -2,7 +2,6 @@ import { randomInt, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import kafkaJs from "@confluentinc/kafka-javascript";
 import { Counter } from "@prometheus-io/client";
-import type { Order } from "./order.ts";
 import { commit, log, required, serveOps } from "./runtime.ts";
 
 const { Kafka } = kafkaJs.KafkaJS;
@@ -34,10 +33,10 @@ while (running) {
   const batch = Math.max(0, Math.round(settings.messagesPerSecond / 4));
   if (batch > 0) {
     const messages = Array.from({ length: batch }, () => {
-      const order: Order = {
+      const order = {
         orderId: randomUUID(),
         customerId: `c-${randomInt(500)}`,
-        amountCents: randomInt(500, 20_000),
+        amount: (randomInt(500, 20_000) / 100).toFixed(2),
         currency: "EUR",
         createdAt: new Date().toISOString(),
       };
